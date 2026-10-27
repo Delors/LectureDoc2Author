@@ -26,6 +26,7 @@ import {
     collectDiagnostics,
     hasFatalDiagnostics,
 } from "./diagnostics.js";
+import { checkFootnoteDefinitions } from "./footnotes.js";
 import { createRenderer } from "./render/index.js";
 import { buildDocument } from "./render/document.js";
 import { renderMathEagerly } from "./render/math.js";
@@ -232,6 +233,13 @@ async function convertDocument(sourcePath, split, options, dependencies) {
         sourcePath,
         () => parse(body, parseOptions),
         { ...contextOptions, frontmatterOffset },
+    );
+    checkFootnoteDefinitions(
+        body,
+        tree,
+        parseOptions,
+        vfile,
+        frontmatterOffset,
     );
 
     /* ------------------------------------------------------------- math */

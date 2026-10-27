@@ -383,6 +383,41 @@ test("every footnote definition stays on the slide that references it", () => {
     assert.doesNotMatch(slide("folie-c"), /id="footnote-(a|b)"/);
 });
 
+const FOOTNOTE_LIST = /<aside class="footnote-list brackets">/g;
+
+test("the footnotes of a slide share one footnote list", () => {
+    // Text between the definitions does not matter on the slide itself:
+    // LectureDoc2 puts the list at the bottom of the slide anyway.
+    const html = render(
+        "# Folie\n\nA[^1].\n\n[^1]: Erste.\n\nB[^2].\n\n[^2]: Zweite.\n\n" +
+            "Schluss.",
+    );
+    assert.equal(html.match(FOOTNOTE_LIST)?.length, 1);
+    assert.match(
+        html,
+        /<aside class="footnote-list brackets"><aside class="footnote brackets" id="footnote-1"[^]*<\/aside><aside class="footnote brackets" id="footnote-2"[^]*<\/aside><\/aside><p>Schluss\.<\/p>/,
+    );
+});
+
+test("inside a container only adjacent footnotes share a list", () => {
+    const html = render(
+        "# Folie\n\nA[^1].\n\n[^1]: Folie.\n\n" +
+            ":::{supplemental}\nB[^2] C[^3] D[^4].\n\n[^2]: Zwei.\n[^3]: Drei.\n\n" +
+            "Text.\n\n[^4]: Vier.\n:::\n",
+    );
+    const supplemental = html.slice(
+        html.indexOf("<ld-supplemental"),
+        html.indexOf("</ld-supplemental>"),
+    );
+    assert.equal(supplemental.match(FOOTNOTE_LIST)?.length, 2);
+    assert.match(
+        supplemental,
+        /id="footnote-2"[^]*<\/aside><aside class="footnote brackets" id="footnote-3"/,
+    );
+    // The slide's own footnote stays outside the supplemental.
+    assert.equal(html.match(FOOTNOTE_LIST)?.length, 3);
+});
+
 /* ----------------------------------------------------- definition list */
 
 test("field list bodies are wrapped in a paragraph", () => {

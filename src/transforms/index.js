@@ -566,6 +566,68 @@ export function relocateFootnoteDefinitions(tree) {
     return tree;
 }
 
+/**
+ * Puts footnote definitions that belong together into one `ldFootnoteList`,
+ * rendered as docutils' `<aside class="footnote-list">`.
+ *
+ * LectureDoc2 positions a slide's footnote list absolutely at the bottom of
+ * the slide; two lists there sit on top of each other. Therefore all
+ * definitions that are direct children of a slide go into a single list, at
+ * the place of the last one - where the list is in the flow does not matter,
+ * it is moved to the bottom anyway. Inside any other container (a
+ * `supplemental`, a card, ...) the lists stay in the flow, so only definitions
+ * that directly follow each other are grouped - what docutils does.
+ *
+ * Runs after `buildSlides`: before that it is not known which definitions
+ * share a slide.
+ */
+export function groupFootnoteDefinitions(tree) {
+    const listOf = (definitions) => ({
+        type: "ldFootnoteList",
+        position: definitions[0].position,
+        children: definitions,
+    });
+
+    const group = (node) => {
+        if (!Array.isArray(node.children)) return;
+        for (const child of node.children) group(child);
+        if (!node.children.some((c) => c.type === "footnoteDefinition")) {
+            return;
+        }
+
+        if (node.type === "ldTopic") {
+            const definitions = node.children.filter(
+                (c) => c.type === "footnoteDefinition",
+            );
+            const last = node.children.lastIndexOf(definitions.at(-1));
+            node.children = node.children.flatMap((child, i) => {
+                if (i === last) return [listOf(definitions)];
+                return child.type === "footnoteDefinition" ? [] : [child];
+            });
+            return;
+        }
+
+        const children = [];
+        let run = [];
+        const flush = () => {
+            if (run.length > 0) children.push(listOf(run));
+            run = [];
+        };
+        for (const child of node.children) {
+            if (child.type === "footnoteDefinition") {
+                run.push(child);
+                continue;
+            }
+            flush();
+            children.push(child);
+        }
+        flush();
+        node.children = children;
+    };
+    group(tree);
+    return tree;
+}
+
 /* ------------------------------------------------------------------------ */
 /* Slides                                                                   */
 /* ------------------------------------------------------------------------ */
@@ -1133,6 +1195,7 @@ export function runTransforms(
     relocateFootnoteDefinitions(tree);
     markSimpleLists(tree);
     buildSlides(tree, frontmatter);
+    groupFootnoteDefinitions(tree);
     resolveCitations(tree, vfile);
     resolveCrossReferences(tree, vfile);
     markIncrementalCards(tree);

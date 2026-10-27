@@ -408,8 +408,13 @@ export function buildHandlers(ctx) {
         );
     };
 
-    /* docutils renders the label as `[<backlink>]`, with no extra backrefs. */
-    const footnoteDefinition = (h, node) => {
+    /*
+     * docutils renders the label as `[<backlink>]`, with no extra backrefs.
+     * The surrounding `footnote-list` comes from the `ldFootnoteList` that
+     * `groupFootnoteDefinitions` put around it; a definition that did not go
+     * through the transforms (a rendered fragment) gets a list of its own.
+     */
+    const footnoteDefinition = (h, node, parent) => {
         const label = node.label ?? node.identifier;
         const footnote = h(
             node,
@@ -436,10 +441,14 @@ export function buildHandlers(ctx) {
                 ...all(h, node),
             ],
         );
+        if (parent?.type === "ldFootnoteList") return footnote;
         return h(node, "aside", { class: "footnote-list brackets" }, [
             footnote,
         ]);
     };
+
+    const ldFootnoteList = (h, node) =>
+        h(node, "aside", { class: "footnote-list brackets" }, all(h, node));
 
     /* ------------------------------------------------------------------ */
     /* Citations and internal links                                       */
@@ -987,6 +996,7 @@ export function buildHandlers(ctx) {
         list,
         footnoteReference,
         footnoteDefinition,
+        ldFootnoteList,
         ldCiteReference,
         ldBibliography,
         ldCitation,
