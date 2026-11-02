@@ -40,11 +40,7 @@ the secrets or a submodule's `dist/`. `ld2 clean -n` lists what would go.
 ## The converter
 
 Converts [MyST Markdown](https://mystmd.org) documents into
-LectureDoc2-compatible HTML.
-
-It is the MyST counterpart of
-[reStructuredTextToLectureDoc2](https://github.com/Delors/reStructuredTextToLectureDoc2)
-and supports the same set of directives — with one deliberate difference: **Math is rendered eagerly, at build time, with KaTeX.** MathJax is no longer used.
+LectureDoc2-compatible HTML. LectureDoc2Author renders **Math** and **Code** eagerly, at build time.
 
 ## Install
 
