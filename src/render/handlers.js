@@ -310,6 +310,9 @@ export function buildHandlers(ctx) {
                 class: cls("reference", "external", node.class),
                 href: node.url,
                 title: node.title || undefined,
+                id: node.linkId || undefined,
+                target: node.target || undefined,
+                rel: node.rel || undefined,
             },
             all(h, node),
         );
@@ -534,6 +537,9 @@ export function buildHandlers(ctx) {
                 class: cls("reference", "internal", node.class),
                 href: node.url,
                 title: node.title || undefined,
+                id: node.linkId || undefined,
+                target: node.target || undefined,
+                rel: node.rel || undefined,
             },
             all(h, node),
         );

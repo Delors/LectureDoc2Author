@@ -88,6 +88,88 @@ export function extractTitles(tree) {
 }
 
 /* ------------------------------------------------------------------------ */
+/* Link attributes                                                          */
+/* ------------------------------------------------------------------------ */
+
+/**
+ * Pandoc/kramdown style link attributes, written directly - without a space -
+ * after the link:
+ *
+ *     [NVD Dashboard](https://nvd.nist.gov/){target="_blank"}
+ *     [Fazit](#fazit){.minor}
+ *     <https://example.org>{target=_blank .extern #ref-1}
+ *
+ * Tokens are `.class`, `#id` and `key=value` (the value optionally in single
+ * or double quotes) for the keys in `LINK_ATTRIBUTE_KEYS`. The *whole* brace
+ * group has to consist of such tokens, otherwise the text is left alone - so
+ * `[a](u){1, 2}` stays literal text. With a space in between, `[a](u) {#id}`,
+ * nothing happens either; at the end of a heading that is still a header
+ * attribute. Runs before `applyHeadingAttributes` for exactly that reason, and
+ * before `resolveCrossReferences` so that `[x](#id){.c}` keeps its attributes.
+ */
+const LINK_ATTRIBUTE_KEYS = ["target", "rel", "title"];
+const LINK_ATTRIBUTE_TOKEN = String.raw`(?:[.#][^\s{}"'=]+|[\w-]+=(?:"[^"]*"|'[^']*'|[^\s{}"']+))`;
+const LINK_ATTRIBUTES = new RegExp(
+    String.raw`^\{\s*(${LINK_ATTRIBUTE_TOKEN}(?:\s+${LINK_ATTRIBUTE_TOKEN})*)\s*\}`,
+);
+const LINK_ATTRIBUTE_TOKENS = new RegExp(LINK_ATTRIBUTE_TOKEN, "g");
+
+export function applyLinkAttributes(tree, vfile) {
+    visit(tree, (node) => {
+        const children = node.children;
+        if (!Array.isArray(children)) return;
+        for (let i = 0; i < children.length - 1; i++) {
+            const link = children[i];
+            const next = children[i + 1];
+            if (link.type !== "link" || next.type !== "text") continue;
+            const match = LINK_ATTRIBUTES.exec(next.value ?? "");
+            if (!match) continue;
+
+            const classes = [];
+            for (const token of match[1].match(LINK_ATTRIBUTE_TOKENS)) {
+                if (token.startsWith(".")) {
+                    classes.push(token.slice(1));
+                } else if (token.startsWith("#")) {
+                    // Not `identifier`: on an internal link that names the
+                    // *target* (see `resolveCrossReferences`).
+                    link.linkId = token.slice(1);
+                } else {
+                    const eq = token.indexOf("=");
+                    const key = token.slice(0, eq);
+                    let value = token.slice(eq + 1);
+                    if (/^(["']).*\1$/s.test(value)) value = value.slice(1, -1);
+                    if (LINK_ATTRIBUTE_KEYS.includes(key)) {
+                        link[key] = value;
+                    } else if (vfile) {
+                        fileWarn(
+                            vfile,
+                            `unsupported link attribute "${key}" - it is ignored`,
+                            {
+                                node: next,
+                                note: `Supported: .class, #id, ${LINK_ATTRIBUTE_KEYS.map((k) => `${k}=…`).join(", ")}.`,
+                                ruleId: "ld-link-attributes",
+                            },
+                        );
+                    }
+                }
+            }
+            if (classes.length > 0) {
+                link.class = makeClasses([
+                    ...(Array.isArray(link.class)
+                        ? link.class
+                        : makeClasses(link.class)),
+                    ...classes,
+                ]);
+            }
+
+            next.value = next.value.slice(match[0].length);
+            if (next.value === "") children.splice(i + 1, 1);
+        }
+    });
+    return tree;
+}
+
+/* ------------------------------------------------------------------------ */
 /* Heading attributes                                                       */
 /* ------------------------------------------------------------------------ */
 
@@ -1189,6 +1271,7 @@ export function runTransforms(
     propagateTargets(tree, vfile);
     extractTitles(tree);
     unwrapTableContainers(tree);
+    applyLinkAttributes(tree, vfile);
     applyHeadingAttributes(tree);
     applyBlockAttributes(tree, vfile);
     applySubstitutions(tree, substitutions, parseMyst);

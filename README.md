@@ -374,6 +374,25 @@ it simply is not a paragraph. In running text, write it as inline code:
 `` `{.klasse}` ``. And a paragraph that merely happens to consist of braces —
 `{1, 2, 3}` — does not match, because every token has to start with `.` or `#`.
 
+## Link attributes
+
+A link takes attributes in braces written **directly** after it — no space —
+as in Pandoc and kramdown. The typical use is a link that opens in a new tab:
+
+```md
+[NVD Dashboard](https://nvd.nist.gov/general/nvd-dashboard){target="_blank"}
+
+[Zurück zum Fazit](#fazit){.minor}
+
+<https://example.org>{target=_blank .extern #ref-1}
+```
+
+Tokens are `.class`, `#id`, and `target=…`, `rel=…` and `title=…` (the value
+optionally quoted); any other key is reported and ignored. The braces must hold
+nothing but such tokens, otherwise they stay text — `[a](u){1, 2}` is not
+touched. With a space in between nothing happens either, so at the end of a
+heading `# Titel [x](u) {#id}` still sets the heading's id.
+
 ## Directives
 
 | Directive               | Output                                        | Notes                                                    |
